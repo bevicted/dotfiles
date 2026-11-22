@@ -87,7 +87,7 @@ return {
           cmd = {
             'jdtls',
             '--java-executable',
-            '/usr/lib/jvm/java-26-openjdk/bin/java',
+            '/usr/lib/jvm/default/bin/java',
           },
           settings = {
             java = {
