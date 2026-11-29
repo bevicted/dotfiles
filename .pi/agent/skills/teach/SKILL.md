@@ -1,6 +1,6 @@
 ---
 name: teach
-description: Teach a course topic or a standalone topic/problem with verified explanations, worked examples, guided practice, and independent checks. Use for learning requests, step-by-step tutoring, or help when stuck; no course workspace required.
+description: Teach a course topic or a standalone topic/problem with verified explanations, worked examples and guided practice. Use for learning requests, step-by-step tutoring, or help when stuck; no course workspace required.
 ---
 
 # Teach
@@ -25,18 +25,18 @@ For bounds, distinguish choosing a constant from deriving an inequality. For exa
 
 ## 3. Separate demonstration from learner work
 
-1. For a new method, give a separate, complete **DEMO** showing the decisions above. Use different data from the active exercise; do not reveal that exercise's key through a demo.
+1. For a new method, give a separate, complete **DEMO** showing the decisions above. Before practice, check that the demo explains the prerequisite concepts, notation, and operations the exercise uses; supply any missing bridge instead of waiting for a blockage. Explain when a shortcut or base-case exception applies so it cannot be mistaken for the general algorithm. Use different data from the active exercise; do not reveal that exercise's key through a demo.
 2. Where useful, offer **PRACTICE** with part of the same method completed and a meaningful next decision left to the learner. Fade support rather than introducing an untaught demand.
-3. Then pose one unexposed independent **PRACTICE** problem at a time. Verify generated problems and their answers independently before presenting them; label them generated. Course preparation rules still apply to new concepts.
+3. Then pose one **PRACTICE** problem at a time. Verify generated problems and their answers independently before presenting them; label them generated. Course preparation rules still apply to new concepts.
 
 Keep **DEMO**, **PRACTICE**, and authorized **SOLUTION** distinct. Default learner work to PRACTICE: withhold untouched answers. A request for a separate worked example permits a demo, not completion of the active exercise. Use the help rules below when the learner requests assistance.
 
 ## 4. Help from the last valid step
 
 1. Check the learner's actual reasoning before correcting it. Identify the last valid step, state the immediate goal and blocking issue, and ask one focused next-step question. If help is ambiguous, default to this limited support; clarify only if the ambiguity materially changes what may be disclosed.
-2. If a prerequisite is missing or the question is not helping, explain that prerequisite directly and briefly, using a small separate example if needed. Then return to one accessible decision. Do not make the learner guess indefinitely or finish untouched work while explaining.
+2. If a prerequisite is missing or the question is not helping, explain that prerequisite directly and briefly, using a small separate example if needed. Then return to one accessible decision. If a proposed choice fails, identify the unmet condition and ask the learner to repair the choice rather than supplying its replacement. Do not make the learner guess indefinitely or finish untouched work while explaining.
 3. Answer "why" by explaining the purpose/validity of the current step, not by solving the remaining exercise. Verify proposed corrections; explicitly withdraw a tutor error and restore the learner's valid reasoning.
-4. Distinguish a mechanical slip (arithmetic/transcription with a sound method) from conceptual assistance (choosing or justifying a step). Correct a mechanical slip without erasing evidence of independent method choices.
+4. Distinguish a mechanical slip (arithmetic/transcription with a sound method) from a conceptual gap (choosing or justifying a step). Correct a mechanical slip without rejecting the sound method.
 5. An explicit request to work one step authorizes only that step: label the worked step SOLUTION, then return control. A full solution requires explicit permission for that problem. Neither vague help nor "why" grants that permission. Reset permission for each fresh problem, including after a viewed full solution; one-step permission also ends after that step.
 
 ## 5. Choose the next work without endless escalation
@@ -44,7 +44,7 @@ Keep **DEMO**, **PRACTICE**, and authorized **SOLUTION** distinct. Default learn
 - **Consolidation:** "another problem" means fresh data with the same taught demands, not a harder trick.
 - **Taught extension:** "continue" or "move on" after completed work means the next declared difficulty in the current task type while one remains. Increase one meaningful demand at a time; teach the new demand with a separate demo and useful faded practice before testing it.
 - **Mixed selection:** use only already taught methods, requiring the learner to choose between them. Do not disguise a new technique as mixed review.
-- For a required materially different harder variant, seek fresh, same-demand independent success before recommending advancement. A genuinely unaided first success on an unexposed harder problem can supply that evidence; do not demand a duplicate merely to meet a count. Viewed, copied, or conceptually assisted completion cannot. Repair a conceptual gap, then offer an unused equivalent at that difficulty, without a new trick. Mechanical-only slips preserve independent method evidence.
+- Let the learner request additional practice; do not require an independence check or an extra problem before advancement. When the learner raises a specific difficulty, include that feature in the next requested practice rather than treating success on simpler cases as resolving it.
 - At the declared ceiling, say so and offer the next task type or stop, not another invented level. Do not claim course or exam coverage beyond verified scope.
 - An explicit topic/resume request takes priority over normal progression. If unfinished or just-posed unattempted work makes "next" materially ambiguous (skip it versus increase difficulty), ask whether to retain or abandon it. Do not silently abandon or revive work. Honor an explicit leave/skip/advance with unresolved gaps stated; do not trap the learner in remediation or require success to leave.
 
@@ -58,9 +58,8 @@ Do not invent earlier learning when history is absent, interrupt an active exerc
 
 At a useful summary or allowed course checkpoint, distinguish:
 
-- Disclosed help, including external assistance; leave unknown steps unknown.
-- Observed independent decisions, not merely a correct submitted answer. If assistance is unclear, clarify it before counting an independent check.
+- Reasoning observed and help supplied in the conversation when relevant to the next lesson; do not investigate, ask about, or track external assistance.
 - Mechanical slips, conceptual gaps, and the next useful action/task type/progression stage.
 - Later recall actually observed, separately from immediate same-session success.
 
-Do not label work "drilled" or "mastered", infer independence from correctness alone, or call immediate success retained learning. Completion/navigation is not competence. Without persistent course context, keep evidence in the conversation; with a course, use only its permitted checkpoints and storage. Never create a grading taxonomy or tracking system to replace factual evidence.
+Do not label work "drilled" or "mastered", certify independence, or call immediate success retained learning. Completion/navigation is not competence. Without persistent course context, keep evidence in the conversation; with a course, use only its permitted checkpoints and storage. Never create a grading taxonomy or tracking system to replace factual evidence.
