@@ -14,10 +14,10 @@ const PLAN_APPROVED_CHANNEL = "plannotator:plan-approved";
 const PLANNOTATOR_REQUEST_CHANNEL = "plannotator:request";
 const GUIDANCE_TYPE = "plannotator-plan-path-guidance";
 const GRILL_SKILL_COMMAND = "skill:grill";
-const PLAN_MODEL = { provider: "openai-codex", id: "gpt-6-astra" } as const;
+const PLAN_MODEL = { provider: "openai-codex", id: "gpt-6.2-astra" } as const;
 const POST_TASKS_MODEL = {
 	provider: "openai-codex",
-	id: "gpt-6.1-sol",
+	id: "gpt-6.2-sol",
 } as const;
 const PLAN_MODE_TIMEOUT_MS = 5_000;
 const GUIDANCE = `[PLANNOTATOR - PLAN PATH GUIDANCE]
@@ -163,7 +163,7 @@ export default function plannotatorPlanPath(pi: ExtensionAPI): void {
 	}
 
 	pi.registerCommand("plan", {
-		description: "Plan with GPT-6 Astra, Plannotator, and the grill interview",
+		description: "Plan with GPT-6.2 Astra, Plannotator, and the grill interview",
 		handler: async (args, ctx) => {
 			if (ctx.mode !== "tui") {
 				ctx.ui.notify("/plan requires interactive mode.", "error");
@@ -269,7 +269,7 @@ export default function plannotatorPlanPath(pi: ExtensionAPI): void {
 		switchModelAfterTasks = false;
 		if (await selectModel(POST_TASKS_MODEL, ctx)) {
 			ctx.ui.notify(
-				"Implementation tasks created. Switched to GPT-6.1 Sol.",
+				"Implementation tasks created. Switched to GPT-6.2 Sol.",
 				"info",
 			);
 		}

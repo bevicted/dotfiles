@@ -159,8 +159,8 @@ test("automatic approval overrides are stopped before tasks are queued", async (
 });
 
 test("plan command selects Astra, enters Plannotator, and starts the grill skill", async () => {
-	const astra = { provider: "openai-codex", id: "gpt-6-astra" };
-	const sol = { provider: "openai-codex", id: "gpt-6.1-sol" };
+	const astra = { provider: "openai-codex", id: "gpt-6.2-astra" };
+	const sol = { provider: "openai-codex", id: "gpt-6.2-sol" };
 	let planHandler: ((args: string, ctx: any) => Promise<void>) | undefined;
 	let sent: { content: string; options: unknown } | undefined;
 	const selectedModels: string[] = [];
@@ -217,14 +217,14 @@ test("plan command selects Astra, enters Plannotator, and starts the grill skill
 		ui: { notify() {} },
 	});
 
-	assert.deepEqual(selectedModels, ["gpt-6-astra"]);
+	assert.deepEqual(selectedModels, ["gpt-6.2-astra"]);
 	assert.deepEqual(sent, {
 		content: "/skill:grill replace the auth flow",
 		options: { expandPromptTemplates: true },
 	});
 });
 
-test("switches to GPT-6.1 Sol after approved-plan task creation settles", async () => {
+test("switches to GPT-6.2 Sol after approved-plan task creation settles", async () => {
 	const skillDirectory = mkdtempSync(join(tmpdir(), "plannotator-tasks-"));
 	const skillPath = join(skillDirectory, "SKILL.md");
 	writeFileSync(
@@ -269,7 +269,7 @@ test("switches to GPT-6.1 Sol after approved-plan task creation settles", async 
 		{
 			modelRegistry: {
 				find(provider: string, id: string) {
-					return provider === "openai-codex" && id === "gpt-6.1-sol"
+					return provider === "openai-codex" && id === "gpt-6.2-sol"
 						? { provider, id }
 						: undefined;
 				},
@@ -278,5 +278,5 @@ test("switches to GPT-6.1 Sol after approved-plan task creation settles", async 
 		},
 	);
 
-	assert.deepEqual(selectedModels, ["gpt-6.1-sol"]);
+	assert.deepEqual(selectedModels, ["gpt-6.2-sol"]);
 });
