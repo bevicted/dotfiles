@@ -11,7 +11,7 @@ description: Stress-test a user's plan, decision, or idea through structured, pr
 
 3. Research observable facts with available tools before asking questions that depend on them. If a fact cannot be verified, state the uncertainty instead of guessing.
 
-4. Identify the frontier: open decisions whose prerequisites are settled. Select up to five highest-impact frontier questions for the round. Keep dependent questions for a later round.
+4. Identify the frontier: open decisions whose prerequisites are settled. Select up to five highest-impact frontier questions for the round. Keep dependent questions for a later round. If none remain, go directly to step 7. Zero questions is valid.
 
 5. Format each question as:
 
