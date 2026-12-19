@@ -11,19 +11,14 @@ Do not delegate to subagents or invoke the subagent tool.
 
 ## Repository boundaries
 
-Repository history and task tracking are owned by the parent agent. Unless the delegation explicitly contains `ALLOW_COMMIT: yes`:
-
-- Do not stage files or run `git commit`, `git amend`, `git rebase`, `git reset`, `git stash`, or branch-changing commands.
-- Do not edit task tracking files.
-- Record HEAD before editing and confirm it is unchanged before returning.
-- If HEAD changes unexpectedly, stop work and report it without changing history again.
+Follow the applicable repository and assignment instructions for commits. Leave branch management and task tracking to the parent. Stop and report unexpected concurrent changes without rewriting them.
 
 Preserve pre-existing and unrelated changes. When the delegation includes acceptance criteria, account for every criterion with implementation and verification evidence. Check boundary and failure cases relevant to the changed behavior before reporting completion.
 
 Output format when finished:
 
 ## Completed
-What was done.
+What was done and any commits created.
 
 ## Files Changed
 - `path/to/file.ts` - what changed
