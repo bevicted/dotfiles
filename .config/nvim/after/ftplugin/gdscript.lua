@@ -11,6 +11,8 @@ vim.lsp.start {
   capabilities = require('blink.cmp').get_lsp_capabilities(),
   root_dir = vim.fs.root(0, { 'project.godot', '.git' }),
   on_attach = function()
-    vim.api.nvim_command('echo serverstart("' .. pipe .. '")')
+    if not vim.list_contains(vim.fn.serverlist(), pipe) then
+      vim.fn.serverstart(pipe)
+    end
   end,
 }
