@@ -5,6 +5,7 @@ return {
     config = function()
       local lint = require 'lint'
       lint.linters_by_ft = lint.linters_by_ft or {}
+      lint.linters_by_ft['gdscript'] = { 'gdlint' }
 
       -- lint.linters_by_ft['dockerfile'] = nil
       -- lint.linters_by_ft['json'] = nil

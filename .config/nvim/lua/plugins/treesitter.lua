@@ -10,6 +10,7 @@ return {
       local wanted = {
         'bash',
         'c',
+        'gdscript',
         'go',
         'gomod',
         'gosum',

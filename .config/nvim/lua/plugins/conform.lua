@@ -12,6 +12,7 @@ return {
         }
       end,
       formatters_by_ft = {
+        gdscript = { 'gdformat' },
         lua = { 'stylua' },
         python = { 'isort', 'black' },
         go = { 'gci', 'gofmt', 'goimports' },
