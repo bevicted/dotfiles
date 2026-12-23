@@ -20,6 +20,7 @@ import { cfgTaskMaxConcurrency } from "@oh-my-pi/pi-coding-agent/task/settings";
 import { TASK_SUBAGENT_EVENT_CHANNEL } from "@oh-my-pi/pi-coding-agent/task/types";
 import { EventBus } from "@oh-my-pi/pi-coding-agent/utils/event-bus";
 import { latestAttemptPassed, nextAttempt } from "./attempts";
+import { assertReviewPromptSafe, reviewContext, reviewOptions } from "./review-context";
 import {
 	assertCoordinator, assertWorktree, claimRun, createRun, createWorktree, git, loadRun,
 	publishBranch, releaseRun, removeWorktree, worktreePath, type FactoryRun,
@@ -229,15 +230,18 @@ export default function factory(pi: ExtensionAPI) {
 			if (args.tree === "coordinator") throw new Error("Dispatch requires a separate task or integration worktree.");
 			if (args.integration && args.role !== "worker") throw new Error("Integration checks require a worker.");
 			const cwd = await assertWorktree(run, args.tree, args.tip, signal);
+			const reviewing = args.role.endsWith("reviewer");
+			if (reviewing) await assertReviewPromptSafe(cwd);
 			const [discovery, instructions, brief, global, settings] = await Promise.all([
-				discoverAgents(getAgentDir()), discoverContextFiles(cwd),
+				discoverAgents(getAgentDir()),
+				reviewing ? reviewContext(run, cwd, getAgentDir(), signal) : discoverContextFiles(cwd),
 				readFile(join(shared, "roles", `${args.role}.md`), "utf8"), readFile(join(shared, "AGENTS.md"), "utf8"),
-				Settings.init({ cwd }),
+				Settings.init({ cwd: reviewing ? shared : cwd }),
 			]);
 			const installedPath = join(getAgentDir(), "agents", `${args.role}.md`);
 			const installed = discovery.agents.find(agent => agent.name === args.role && agent.source === "user" && agent.filePath === installedPath);
 			if (!installed) throw new Error(`Installed OMP user specialist ${args.role} was not found.`);
-			const config = await settings.cloneForCwd(cwd);
+			const config = await settings.cloneForCwd(reviewing ? shared : cwd);
 			const context = `${global}\n\n${brief}\n\n` + instructions.map(file => `${file.path}:\n${file.content}`).join("\n\n");
 			const records = jobs(run);
 			const activeJobs = records.filter(job => job.state === "running");
@@ -271,6 +275,7 @@ export default function factory(pi: ExtensionAPI) {
 				try {
 					writeRecord(file, job);
 					await assertWorktree(run, args.tree, args.tip, signal);
+					if (reviewing) await assertReviewPromptSafe(cwd);
 					if (args.role === "worker") {
 						const prior = approvalFile(run, args.tree);
 						if (existsSync(prior)) writeRecord(prior, { id: randomUUID(), tip: args.tip, accepted: false });
@@ -283,6 +288,7 @@ export default function factory(pi: ExtensionAPI) {
 						artifactsDir: jobDir(run), persistArtifacts: true, signal, keepAlive: false, eventBus: events,
 						parentActiveProvider: ctx.model?.provider, enableIrc: false, enableMCP: false,
 						preloadedExtensionPaths: [], preloadedCustomToolPaths: [], restrictToolNames: args.role !== "worker",
+						...(reviewing ? reviewOptions : {}),
 						onCleanupDeferred: promise => { cleanup = promise; },
 						onProgress: status => {
 							const text = status.recentOutput.join("\n") || status.lastIntent || status.currentTool;

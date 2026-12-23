@@ -43,6 +43,7 @@
 !.omp/agent/extensions/factory/attempts.ts
 !.omp/agent/extensions/factory/git.ts
 !.omp/agent/extensions/factory/index.ts
+!.omp/agent/extensions/factory/review-context.ts
 !.omp/agent/extensions/openai-rate-limits.ts
 
 # pi-lens writes project-local caches and session state beside its config.
