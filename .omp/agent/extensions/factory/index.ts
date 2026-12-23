@@ -38,6 +38,7 @@ type Job = {
 	assignment: string;
 	approval?: string;
 	integration?: boolean;
+	integrationAttempt?: number;
 	state: "running" | "completed" | "failed" | "cancelled" | "interrupted";
 	resultTip?: string;
 	evidence?: string;
@@ -236,7 +237,8 @@ export default function factory(pi: ExtensionAPI) {
 			if (!installed) throw new Error(`Installed OMP user specialist ${args.role} was not found.`);
 			const config = await settings.cloneForCwd(cwd);
 			const context = `${global}\n\n${brief}\n\n` + instructions.map(file => `${file.path}:\n${file.content}`).join("\n\n");
-			const activeJobs = jobs(run).filter(job => job.state === "running");
+			const records = jobs(run);
+			const activeJobs = records.filter(job => job.state === "running");
 			const capacity = cfgTaskMaxConcurrency.get(config);
 			if (activeJobs.length >= Math.min(args.jobs, capacity || Infinity)) throw new Error("Factory concurrency limit reached.");
 			if (entry.closing || entry.busy.has(args.tree) || activeJobs.some(job => job.tree === args.tree &&
@@ -245,7 +247,8 @@ export default function factory(pi: ExtensionAPI) {
 			}
 			const approved = args.role === "adversarial-reviewer" ? approval(run, args.tree, args.tip).id : undefined;
 			const job: Job = { id: `Factory${randomUUID().replaceAll("-", "").slice(0, 12)}`, jobId: "", tree: args.tree,
-				role: args.role, tip: args.tip, assignment: args.assignment, approval: approved, integration: args.integration, state: "running" };
+				role: args.role, tip: args.tip, assignment: args.assignment, approval: approved, integration: args.integration,
+				integrationAttempt: args.integration ? records.length + 1 : undefined, state: "running" };
 			const file = join(jobDir(run), `${job.id}.job.json`);
 			const description = `${args.tree} ${args.role}`;
 			const verdictFormat = args.integration
@@ -375,8 +378,13 @@ export default function factory(pi: ExtensionAPI) {
 					}
 				}
 				const integration = runs.filter(job => job.integration && job.tree === args.tree && job.tip === args.tip);
-				if (!integration.some(job => job.state === "completed" && job.verdict === "pass") ||
-					integration.some(job => job.verdict === "block")) {
+				const latest = integration.reduce<Job | undefined>((last, job) =>
+					(job.integrationAttempt ?? 0) > (last?.integrationAttempt ?? 0) ? job : last, undefined);
+				// Pre-existing records have no attempt order; keep their original conservative gate until a rerun.
+				const passed = latest ? latest.state === "completed" && latest.verdict === "pass"
+					: integration.some(job => job.state === "completed" && job.verdict === "pass") &&
+						!integration.some(job => job.verdict === "block");
+				if (!passed) {
 					throw new Error(`Missing unblocked integration PASS for ${args.tree} at ${args.tip}.`);
 				}
 				return result(await publishBranch(entry.run, args.deliverable, args.tree, args.tip, args.previous,
