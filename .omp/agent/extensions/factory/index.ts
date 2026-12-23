@@ -19,6 +19,7 @@ import {
 import { cfgTaskMaxConcurrency } from "@oh-my-pi/pi-coding-agent/task/settings";
 import { TASK_SUBAGENT_EVENT_CHANNEL } from "@oh-my-pi/pi-coding-agent/task/types";
 import { EventBus } from "@oh-my-pi/pi-coding-agent/utils/event-bus";
+import { latestAttemptPassed, nextAttempt } from "./attempts";
 import {
 	assertCoordinator, assertWorktree, claimRun, createRun, createWorktree, git, loadRun,
 	publishBranch, releaseRun, removeWorktree, worktreePath, type FactoryRun,
@@ -39,6 +40,7 @@ type Job = {
 	approval?: string;
 	integration?: boolean;
 	integrationAttempt?: number;
+	attempt?: number;
 	state: "running" | "completed" | "failed" | "cancelled" | "interrupted";
 	resultTip?: string;
 	evidence?: string;
@@ -248,7 +250,7 @@ export default function factory(pi: ExtensionAPI) {
 			const approved = args.role === "adversarial-reviewer" ? approval(run, args.tree, args.tip).id : undefined;
 			const job: Job = { id: `Factory${randomUUID().replaceAll("-", "").slice(0, 12)}`, jobId: "", tree: args.tree,
 				role: args.role, tip: args.tip, assignment: args.assignment, approval: approved, integration: args.integration,
-				integrationAttempt: args.integration ? records.length + 1 : undefined, state: "running" };
+				attempt: args.integration || args.role === "adversarial-reviewer" ? nextAttempt(records) : undefined, state: "running" };
 			const file = join(jobDir(run), `${job.id}.job.json`);
 			const description = `${args.tree} ${args.role}`;
 			const verdictFormat = args.integration
@@ -370,21 +372,11 @@ export default function factory(pi: ExtensionAPI) {
 				const runs = jobs(entry.run);
 				for (const candidate of args.candidates) {
 					const approved = approval(entry.run, candidate.tree, candidate.tip);
-					const reviews = runs.filter(job => job.role === "adversarial-reviewer" && job.tree === candidate.tree &&
-						job.tip === candidate.tip && job.approval === approved.id);
-					if (!reviews.some(job => job.state === "completed" && job.verdict === "pass") ||
-						reviews.some(job => job.state === "running" || job.verdict === "block")) {
+					if (!latestAttemptPassed(runs, { tree: candidate.tree, tip: candidate.tip, approval: approved.id })) {
 						throw new Error(`Missing unblocked post-approval adversarial acceptance of ${candidate.tree} at ${candidate.tip}.`);
 					}
 				}
-				const integration = runs.filter(job => job.integration && job.tree === args.tree && job.tip === args.tip);
-				const latest = integration.reduce<Job | undefined>((last, job) =>
-					(job.integrationAttempt ?? 0) > (last?.integrationAttempt ?? 0) ? job : last, undefined);
-				// Pre-existing records have no attempt order; keep their original conservative gate until a rerun.
-				const passed = latest ? latest.state === "completed" && latest.verdict === "pass"
-					: integration.some(job => job.state === "completed" && job.verdict === "pass") &&
-						!integration.some(job => job.verdict === "block");
-				if (!passed) {
+				if (!latestAttemptPassed(runs, { tree: args.tree, tip: args.tip, integration: true })) {
 					throw new Error(`Missing unblocked integration PASS for ${args.tree} at ${args.tip}.`);
 				}
 				return result(await publishBranch(entry.run, args.deliverable, args.tree, args.tip, args.previous,

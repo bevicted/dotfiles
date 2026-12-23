@@ -40,6 +40,7 @@
 .omp/agent/extensions/*
 !.omp/agent/extensions/factory/
 .omp/agent/extensions/factory/*
+!.omp/agent/extensions/factory/attempts.ts
 !.omp/agent/extensions/factory/git.ts
 !.omp/agent/extensions/factory/index.ts
 !.omp/agent/extensions/openai-rate-limits.ts
