@@ -31,7 +31,7 @@ self-installers:
 .PHONY: arch-init
 arch-init: self-installers pacman aur tpm go-install zsh link agents gsettings
 
-# herdr and pi ship installers; opencode comes from pkgs/common.
+# herdr, pi and omp ship installers; opencode comes from pkgs/common.
 # pi needs nodejs/npm from pkgs/common, hence the ordering after `pacman`.
 # Pi packages are installed imperatively because user settings also hold
 # mutable state and are not tracked.
@@ -40,6 +40,7 @@ arch-init: self-installers pacman aur tpm go-install zsh link agents gsettings
 agents:
 	command -v herdr >/dev/null 2>&1 || curl -fsSL https://herdr.dev/install.sh | sh
 	command -v pi >/dev/null 2>&1 || curl -fsSL https://pi.dev/install.sh | sh
+	command -v omp >/dev/null 2>&1 || curl -fsSL https://omp.sh/install | sh
 	herdr integration install claude
 	herdr integration install pi
 	herdr integration install opencode
@@ -48,6 +49,8 @@ agents:
 	pi install npm:billion-context
 	jq '.defaultProvider = "openai-codex" | .defaultModel = "gpt-6.2-sol" | .defaultThinkingLevel = "high" | (.defaultTools //= []) | .defaultTools |= if all(.[]; startswith("+") or startswith("-")) then map(select(. != "+codemode" and . != "-codemode")) + ["+codemode"] elif index("codemode") then . else . + ["codemode"] end' $(PI_SETTINGS_PATH) > $(PI_SETTINGS_PATH).tmp
 	mv $(PI_SETTINGS_PATH).tmp $(PI_SETTINGS_PATH)
+	omp config set modelRoles "$$(omp config get modelRoles --json | jq -c '.value + {"default":"openai-codex/gpt-6.2-sol:high"}')"
+	omp config set defaultThinkingLevel high
 	npx -y @playwright/mcp@latest install-browser firefox
 
 .PHONY: pacman
@@ -121,7 +124,7 @@ go-install:
 
 .PHONY: link
 link:
-	mkdir -p $(HOME)/.pi/agent/extensions/web-fetch
+	mkdir -p $(HOME)/.pi/agent/extensions/web-fetch $(HOME)/.omp/agent $(HOME)/.config/opencode
 	stow --verbose --restow --target=$(HOME) .
 	mkdir -p $(LOCAL_BIN_PATH)
 	stow --verbose --restow --dir ./bin --target $(LOCAL_BIN_PATH) .

@@ -1,0 +1,1 @@
+../../../.config/agents/prompts/factory.md

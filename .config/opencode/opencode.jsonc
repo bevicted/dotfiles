@@ -1,3 +1,309 @@
 {
-  "$schema": "https://opencode.ai/config.json"
+  "$schema": "https://opencode.ai/config.json",
+  "model": "openai/gpt-6.2-sol",
+  "providers": {
+    "openai": {
+      "models": {
+        "gpt-6.2-sol": {
+          "settings": {
+            "reasoningEffort": "high"
+          }
+        }
+      }
+    }
+  },
+  "agents": {
+    "acceptance-reviewer": {
+      "description": "Read-only task acceptance reviewer for criterion-by-criterion implementation checks",
+      "mode": "subagent",
+      "model": "openai/gpt-6.1-terra#high",
+      "system": "{file:../agents/roles/acceptance-reviewer.md}",
+      "permissions": [
+        {
+          "action": "*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "external_directory",
+          "resource": "*",
+          "effect": "allow"
+        }
+      ]
+    },
+    "adversarial-reviewer": {
+      "description": "Independently challenge a human-accepted task against its original goal",
+      "mode": "subagent",
+      "model": "openai/gpt-6.1-terra#high",
+      "system": "{file:../agents/roles/adversarial-reviewer.md}",
+      "permissions": [
+        {
+          "action": "*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "external_directory",
+          "resource": "*",
+          "effect": "allow"
+        }
+      ]
+    },
+    "api-reviewer": {
+      "description": "Read-only review of changed interfaces, naming and inline documentation",
+      "mode": "subagent",
+      "model": "openai/gpt-6.1-terra#high",
+      "system": "{file:../agents/roles/api-reviewer.md}",
+      "permissions": [
+        {
+          "action": "*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "external_directory",
+          "resource": "*",
+          "effect": "allow"
+        }
+      ]
+    },
+    "planner": {
+      "description": "Creates implementation plans from context and requirements",
+      "mode": "subagent",
+      "model": "openai/gpt-6.2-sol#high",
+      "system": "{file:../agents/roles/planner.md}",
+      "permissions": [
+        {
+          "action": "*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "external_directory",
+          "resource": "*",
+          "effect": "allow"
+        }
+      ]
+    },
+    "researcher": {
+      "description": "Isolated read-only researcher for iterative local and source-sensitive web synthesis",
+      "mode": "subagent",
+      "model": "openai/gpt-6.2-sol#high",
+      "system": "{file:../agents/roles/researcher.md}",
+      "permissions": [
+        {
+          "action": "*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "external_directory",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "webfetch",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "websearch",
+          "resource": "*",
+          "effect": "allow"
+        }
+      ]
+    },
+    "reviewer": {
+      "description": "Code review specialist for quality and security analysis",
+      "mode": "subagent",
+      "model": "openai/gpt-6.1-terra#high",
+      "system": "{file:../agents/roles/reviewer.md}",
+      "permissions": [
+        {
+          "action": "*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "external_directory",
+          "resource": "*",
+          "effect": "allow"
+        }
+      ]
+    },
+    "scout": {
+      "description": "Fast codebase recon that returns compressed context for handoff to other agents",
+      "mode": "subagent",
+      "model": "openai/gpt-6.1-terra#low",
+      "system": "{file:../agents/roles/scout.md}",
+      "permissions": [
+        {
+          "action": "*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "external_directory",
+          "resource": "*",
+          "effect": "allow"
+        }
+      ]
+    },
+    "simplification-reviewer": {
+      "description": "Read-only review of unnecessary complexity introduced by a task",
+      "mode": "subagent",
+      "model": "openai/gpt-6.1-terra#high",
+      "system": "{file:../agents/roles/simplification-reviewer.md}",
+      "permissions": [
+        {
+          "action": "*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "external_directory",
+          "resource": "*",
+          "effect": "allow"
+        }
+      ]
+    },
+    "worker": {
+      "description": "General-purpose subagent with full capabilities, isolated context",
+      "mode": "subagent",
+      "model": "openai/gpt-6.1-terra#high",
+      "system": "{file:../agents/roles/worker.md}",
+      "permissions": [
+        {
+          "action": "*",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "subagent",
+          "resource": "*",
+          "effect": "deny"
+        }
+      ]
+    }
+  }
 }

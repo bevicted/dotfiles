@@ -14,6 +14,23 @@
 .config/opencode/*
 !.config/opencode/AGENTS.md
 !.config/opencode/opencode.jsonc
+!.config/opencode/skills
+!.config/opencode/commands/
+.config/opencode/commands/*
+!.config/opencode/commands/factory.md
+
+# omp: keep native bindings, not mutable config, auth, sessions or downloads.
+.omp/*
+!.omp/agent/
+.omp/agent/*
+!.omp/agent/RULES.md
+!.omp/agent/skills
+!.omp/agent/prompts/
+!.omp/agent/agents/
+
+# pi-lens writes project-local caches and session state beside its config.
+.pi-lens/*
+!.pi-lens/config.json
 
 # pi: local provider/model credentials, state, and session exports should not be tracked.
 .pi/agent/models.json
