@@ -13,7 +13,7 @@ description: Stress-test a user's plan, decision, or idea through structured, pr
 
 4. Identify the frontier: open decisions whose prerequisites are settled. Select up to five highest-impact frontier questions for the round. Keep dependent questions for a later round. If none remain, go directly to step 7. Zero questions is valid.
 
-5. Format each question as:
+5. Use the native question tool when available. Put the context and tradeoffs inside the form. In OMP's Ask, preselect the recommended choice with `checked` or `selected` and give its rationale in the option label. Give the recommendation once, inside the form. If there is no native question tool, format each question as:
 
    ```markdown
    **Q1 - <title>:** <question and relevant choices>
