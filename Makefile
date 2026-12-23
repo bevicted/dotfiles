@@ -48,7 +48,7 @@ agents:
 	npm ci --omit=dev --prefix .pi/agent/extensions/web-fetch
 	pi install npm:pi-lens
 	pi install npm:billion-context
-	jq '.defaultProvider = "openai-codex" | .defaultModel = "gpt-6.2-sol" | .defaultThinkingLevel = "high" | (.defaultTools //= []) | .defaultTools |= if all(.[]; startswith("+") or startswith("-")) then map(select(. != "+codemode" and . != "-codemode")) + ["+codemode"] elif index("codemode") then . else . + ["codemode"] end' $(PI_SETTINGS_PATH) > $(PI_SETTINGS_PATH).tmp
+	jq '.defaultProvider = "openai-codex" | .defaultModel = "gpt-6.2-sol" | .defaultThinkingLevel = "high" | (.defaultTools //= []) | .defaultTools |= if all(.[]; startswith("+") or startswith("-")) then map(select(. != "+codemode" and . != "-codemode")) + ["+codemode"] elif index("codemode") then . else . + ["codemode"] end | if (.packages | type) == "array" then .packages |= map(select(if type == "object" then .source != "npm:@plannotator/pi-extension" else . != "npm:@plannotator/pi-extension" end)) else . end' $(PI_SETTINGS_PATH) > $(PI_SETTINGS_PATH).tmp
 	mv $(PI_SETTINGS_PATH).tmp $(PI_SETTINGS_PATH)
 	omp config set modelRoles "$$(omp config get modelRoles --json | jq -c '.value + {"default":"openai-codex/gpt-6.2-sol:high"}')"
 	omp config set defaultThinkingLevel high
