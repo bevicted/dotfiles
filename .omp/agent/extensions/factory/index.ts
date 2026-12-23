@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
+import { lstat, readFile, realpath } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import {
@@ -11,14 +11,10 @@ import {
 	renderArgTemplate,
 	runSubprocess,
 	Settings,
-	type ExtensionAgentRunContext,
 	type ExtensionAPI,
 	type ExtensionContext,
-	type SubagentEventPayload,
 } from "@oh-my-pi/pi-coding-agent";
 import { cfgTaskMaxConcurrency } from "@oh-my-pi/pi-coding-agent/task/settings";
-import { TASK_SUBAGENT_EVENT_CHANNEL } from "@oh-my-pi/pi-coding-agent/task/types";
-import { EventBus } from "@oh-my-pi/pi-coding-agent/utils/event-bus";
 import { latestAttemptPassed, nextAttempt } from "./attempts";
 import { assertReviewPromptSafe, reviewContext, reviewOptions } from "./review-context";
 import {
@@ -62,12 +58,20 @@ const approvalFile = (run: FactoryRun, tree: string) => {
 function writeRecord(file: string, value: Job | Approval) {
 	const temp = `${file}.tmp`;
 	writeFileSync(temp, JSON.stringify(value) + "\n", { mode: 0o600 });
+	chmodSync(temp, 0o600);
 	renameSync(temp, file);
 }
 
 function jobs(run: FactoryRun): Job[] {
 	return readdirSync(jobDir(run)).filter(file => file.endsWith(".job.json"))
-		.map(file => JSON.parse(readFileSync(join(jobDir(run), file), "utf8")) as Job);
+		.map(file => {
+			const job = JSON.parse(readFileSync(join(jobDir(run), file), "utf8")) as Job;
+			const evidence = join(jobDir(run), `${job.id}Exec.md`);
+			if (job.evidence !== evidence || !existsSync(evidence) || !lstatSync(evidence).isFile() || realpathSync(evidence) !== evidence) {
+				delete job.evidence;
+			}
+			return job;
+		});
 }
 
 function approval(run: FactoryRun, tree: string, tip: string): Approval {
@@ -149,7 +153,9 @@ export default function factory(pi: ExtensionAPI) {
 				.filter(item => item.name === "factory" && item.source === "(user)");
 			if (!template) throw new Error(`Shared Factory prompt not installed under ${shared}. Run make link.`);
 			const run = resume ? await loadRun(ctx.cwd, resume[1]) : await createRun(ctx.cwd, request, coordinator);
-			mkdirSync(jobDir(run), { recursive: true });
+			mkdirSync(jobDir(run), { recursive: true, mode: 0o700 });
+			if (!lstatSync(jobDir(run)).isDirectory()) throw new Error("Invalid Factory records directory.");
+			chmodSync(jobDir(run), 0o700);
 			if (coordinator) {
 				await createWorktree(run, "coordinator", run.base);
 			}
@@ -197,7 +203,8 @@ export default function factory(pi: ExtensionAPI) {
 				entry.closing = true;
 				await release(entry);
 			}
-			return result(JSON.stringify({ records: entry.run.dir, paused: entry.closing, jobs: jobs(entry.run) }, null, 2));
+			return result(JSON.stringify({ records: entry.run.dir, paused: entry.closing,
+				jobs: jobs(entry.run).map(({ error: _error, ...job }) => job) }, null, 2));
 		},
 	});
 
@@ -263,15 +270,8 @@ export default function factory(pi: ExtensionAPI) {
 					? "\n\nBegin your final report with PASS on its own line if no concrete blocker remains, otherwise BLOCK on its own line."
 					: "";
 			const task = `Before editing, confirm your cwd, Git root and HEAD. Expected ${cwd} at ${args.tip}.\n\n${args.assignment}${verdictFormat}`;
-			const runJob = async (jobId: string, signal: AbortSignal, progress: (text: string) => void, hub?: ExtensionAgentRunContext) => {
+			const runJob = async (jobId: string, signal: AbortSignal) => {
 				job.jobId = jobId;
-				const events = hub && new EventBus();
-				if (hub && events) events.on(TASK_SUBAGENT_EVENT_CHANNEL, payload => {
-					const { event } = payload as SubagentEventPayload;
-					if (event.type !== "message_end") return;
-					const { message } = event;
-					if (message.role === "assistant" || message.role === "toolResult") hub.append(message);
-				});
 				try {
 					writeRecord(file, job);
 					await assertWorktree(run, args.tree, args.tip, signal);
@@ -285,20 +285,20 @@ export default function factory(pi: ExtensionAPI) {
 						// The Hub row and the executor each own their registry entry.
 						cwd, worktree: cwd, agent: { ...installed, spawns: undefined }, id: `${job.id}Exec`, index: 0, context,
 						task, description, settings: config, modelRegistry: ctx.modelRegistry,
-						artifactsDir: jobDir(run), persistArtifacts: true, signal, keepAlive: false, eventBus: events,
+						artifactsDir: jobDir(run), persistArtifacts: true, signal, keepAlive: false,
 						parentActiveProvider: ctx.model?.provider, enableIrc: false, enableMCP: false,
 						preloadedExtensionPaths: [], preloadedCustomToolPaths: [], restrictToolNames: args.role !== "worker",
 						...(reviewing ? reviewOptions : {}),
 						onCleanupDeferred: promise => { cleanup = promise; },
-						onProgress: status => {
-							const text = status.recentOutput.join("\n") || status.lastIntent || status.currentTool;
-							if (text) progress(text);
-						},
 					}).finally(async () => { await cleanup; });
-					job.evidence = report.outputPath;
+					const evidence = join(jobDir(run), `${job.id}Exec.md`);
+					if (report.outputPath === evidence && (await lstat(evidence)).isFile() && await realpath(evidence) === evidence) {
+						chmodSync(evidence, 0o600);
+						job.evidence = evidence;
+					}
 					signal.throwIfAborted();
 					if (report.exitCode !== 0 || report.aborted || !job.evidence) {
-						throw new Error(report.error || report.stderr || "Specialist did not produce durable evidence.");
+						throw new Error("Specialist did not produce durable evidence.");
 					}
 					if (verdictFormat) {
 						const verdict = report.output.trimStart().split("\n", 1)[0].trim();
@@ -309,15 +309,19 @@ export default function factory(pi: ExtensionAPI) {
 					await assertWorktree(run, args.tree, args.role === "worker" && !args.integration ? after : args.tip, signal);
 					job.resultTip = after;
 					job.state = "completed";
-					return `Factory ${description} at ${after}\nRecord: ${file}\n\n${report.output}`;
-				} catch (error) {
+					return `Factory ${description} at ${after}\nRecord: ${file}\nEvidence: ${job.evidence}${job.verdict ? `\nVerdict: ${job.verdict}` : ""}`;
+				} catch {
 					job.state = signal.aborted ? "cancelled" : "failed";
-					job.error = error instanceof Error ? error.message : String(error);
+					job.error = signal.aborted ? "Specialist cancelled" : "Specialist failed";
 					throw new Error(`Factory ${description}: ${job.error}. Record: ${file}`);
 				} finally {
-					events?.clear();
-					writeRecord(file, job);
-					await release(entry);
+					try {
+						const transcript = join(jobDir(run), `${job.id}Exec.jsonl`);
+						if (existsSync(transcript) && lstatSync(transcript).isFile()) chmodSync(transcript, 0o600);
+					} finally {
+						writeRecord(file, job);
+						await release(entry);
+					}
 				}
 			};
 			// Reserve the tree and capacity before native Hub registration yields.
@@ -325,17 +329,17 @@ export default function factory(pi: ExtensionAPI) {
 			try {
 				const jobId = startAgent
 					? (await startAgent({ name: job.id, agent: args.role, description: `${run.id} ${description}`, task },
-						native => runJob(native.jobId, native.signal, native.setActivity, native))).jobId
+						native => runJob(native.jobId, native.signal))).jobId
 					: startAsyncJob!(`${run.id} ${description}`,
-						native => runJob(native.jobId, native.signal, text => { void native.reportProgress(text); }),
+						native => runJob(native.jobId, native.signal),
 						{ intent: `Run ${args.role} in ${args.tree} at ${args.tip}` });
 				return result(`Started native job ${jobId}. Record: ${file}`);
-			} catch (error) {
+			} catch {
 				job.state = "failed";
-				job.error = error instanceof Error ? error.message : String(error);
+				job.error = "Could not dispatch specialist";
 				writeRecord(file, job);
 				await release(entry);
-				throw new Error(`Factory could not dispatch ${args.role}: ${job.error}`);
+				throw new Error(`Factory could not dispatch ${args.role}. Record: ${file}`);
 			}
 		},
 	});

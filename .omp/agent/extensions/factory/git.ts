@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { lstat, mkdir, readFile, realpath, rename, writeFile } from "node:fs/promises";
+import { chmodSync } from "node:fs";
+import { chmod, lstat, mkdir, readFile, realpath, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 
@@ -76,10 +77,10 @@ export async function createRun(cwd: string, request: string, coordinator: boole
   const id = `${new Date().toISOString().slice(0, 10).replaceAll("-", "")}-${randomBytes(4).toString("hex")}`;
   const dir = join(common, "factory", id);
   const run: FactoryRun = { id, origin: root, common, base, dir, worktrees: join(home, id), request, coordinator };
-  await mkdir(dirname(dir), { recursive: true });
-  await mkdir(dir);
+  await mkdir(dirname(dir), { recursive: true, mode: 0o700 });
+  await mkdir(dir, { mode: 0o700 });
   const temporary = join(dir, "run.json.tmp");
-  await writeFile(temporary, JSON.stringify(run, null, 2) + "\n", { flag: "wx" });
+  await writeFile(temporary, JSON.stringify(run, null, 2) + "\n", { flag: "wx", mode: 0o600 });
   await rename(temporary, join(dir, "run.json"));
   return run;
 }
@@ -88,6 +89,11 @@ export async function loadRun(cwd: string, id: string): Promise<FactoryRun> {
   if (!validId(id)) throw new Error("Invalid run ID");
   const { common } = await repository(cwd);
   const dir = join(common, "factory", id);
+  if (!(await lstat(dir)).isDirectory() || !(await lstat(join(dir, "run.json"))).isFile()) {
+    throw new Error("Invalid run manifest");
+  }
+  await chmod(dir, 0o700);
+  await chmod(join(dir, "run.json"), 0o600);
   const run: FactoryRun = JSON.parse(await readFile(join(dir, "run.json"), "utf8"));
   if (!run || run.id !== id || run.common !== common || run.dir !== dir ||
       typeof run.origin !== "string" || !isAbsolute(run.origin) || resolve(run.origin) !== run.origin ||
@@ -159,62 +165,40 @@ export async function removeWorktree(run: FactoryRun, name: string, tip: string,
   await git(run.origin, ["worktree", "remove", "--", path], signal);
 }
 
-async function readRef(cwd: string, ref: string): Promise<string | null> {
-  try {
-    return await git(cwd, ["rev-parse", "--verify", "--quiet", ref]);
-  } catch (error) {
-    if (exitCode(error) === 1) return null;
-    throw error;
-  }
-}
-
-function leaseRef(run: FactoryRun): string {
-  if (!validId(run.id)) throw new Error("Invalid run ID");
-  return `refs/factory/leases/${run.id}`;
-}
-
-async function leaseOwner(run: FactoryRun, oid: string): Promise<{ pid: number; session: string }> {
-  const blob = await git(run.origin, ["cat-file", "blob", oid]);
-  let value: unknown;
-  try { value = JSON.parse(blob); } catch { throw new Error("Invalid run lease"); }
-  if (typeof value !== "object" || value === null || !("pid" in value) || typeof value.pid !== "number" || !Number.isSafeInteger(value.pid) || value.pid <= 0 ||
-      !("session" in value) || typeof value.session !== "string") throw new Error("Invalid run lease");
-  return value as { pid: number; session: string };
-}
-
-function isAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    if (typeof error === "object" && error !== null && "code" in error) {
-      if (error.code === "ESRCH") return false;
-      if (error.code === "EPERM") return true;
-    }
-    throw error;
-  }
-}
+const leases = new Map<string, { session: string; release: () => void }>();
 
 export async function claimRun(run: FactoryRun, session: string): Promise<boolean> {
-  const ref = leaseRef(run);
-  const old = await readRef(run.origin, ref);
-  if (old) {
-    const owner = await leaseOwner(run, old);
-    if (owner.pid === process.pid && owner.session === session) return false;
-    if (isAlive(owner.pid)) throw new Error(`Run is leased by process ${owner.pid}`);
+  if (!validId(run.id)) throw new Error("Invalid run ID");
+  const existing = leases.get(run.dir);
+  if (existing) {
+    if (existing.session === session) return false;
+    throw new Error("Run is already leased");
   }
-  const oid = await git(run.origin, ["hash-object", "-w", "--stdin"], undefined, JSON.stringify({ pid: process.pid, session }));
-  await git(run.origin, ["update-ref", "--no-deref", ref, oid, old ?? "0".repeat(oid.length)]);
+  // OMP supplies this module to extensions, but its embedded test runner does not.
+  const { tryAcquireFileLock } = await import("@oh-my-pi/pi-utils/file-lock");
+  // The import yields, so another session in this process may have acquired it.
+  const current = leases.get(run.dir);
+  if (current) {
+    if (current.session === session) return false;
+    throw new Error("Run is already leased");
+  }
+  const lock = tryAcquireFileLock(join(run.dir, "lease"));
+  if (!lock) throw new Error("Run is already leased");
+  try {
+    if (process.platform !== "win32") chmodSync(join(run.dir, "lease.lock"), 0o600);
+  } catch (error) {
+    lock.release();
+    throw error;
+  }
+  leases.set(run.dir, { session, release: () => lock.release() });
   return true;
 }
 
 export async function releaseRun(run: FactoryRun, session: string): Promise<void> {
-  const ref = leaseRef(run);
-  const old = await readRef(run.origin, ref);
-  if (!old) return;
-  const owner = await leaseOwner(run, old);
-  if (owner.pid !== process.pid || owner.session !== session) return;
-  await git(run.origin, ["update-ref", "--no-deref", "-d", ref, old]);
+  const lease = leases.get(run.dir);
+  if (!lease || lease.session !== session) return;
+  lease.release();
+  leases.delete(run.dir);
 }
 
 async function requireReviewedHistory(cwd: string, tip: string, reviewed: string[], signal?: AbortSignal): Promise<void> {

@@ -1,12 +1,12 @@
 import { afterEach, expect, test } from "bun:test";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, mkdir, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, mkdir, readFile, realpath, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  assertCoordinator, assertWorktree, claimRun, createRun, createWorktree, git,
-  loadRun, publishBranch, releaseRun, removeWorktree, worktreePath,
+  assertCoordinator, assertWorktree, createRun, createWorktree, git,
+  loadRun, publishBranch, removeWorktree, worktreePath,
 } from "../.omp/agent/extensions/factory/git";
 
 const roots: string[] = [];
@@ -236,45 +236,110 @@ test("publication permits only clean mechanical merges of reviewed histories", a
   await expect(publishBranch(run, "conflict", "integration", conflictMerge, null, [conflictLeftTip, conflictRightTip])).rejects.toThrow("conflicted merge");
 });
 
-test("leases reject competing owners and recover only a dead owner", async () => {
+test("run manifests remain private with a permissive umask and on resume", async () => {
   const { repo, home } = await fixture();
-  const run = await createRun(repo, "lease", false, home);
-  const ref = `refs/factory/leases/${run.id}`;
-  expect(await claimRun(run, "one")).toBe(true);
-  const first = raw(repo, ["rev-parse", ref]);
-  expect(await claimRun(run, "one")).toBe(false);
-  await expect(claimRun(run, "two")).rejects.toThrow();
-  await releaseRun(run, "two");
-  expect(raw(repo, ["rev-parse", ref])).toBe(first);
-  await releaseRun(run, "one");
-  await releaseRun(run, "one");
-  expect(raw(repo, ["for-each-ref", "--format=%(refname)", ref])).toBe("");
-
-  const results = await Promise.allSettled([claimRun(run, "racer-a"), claimRun(run, "racer-b")]);
-  expect(results.filter((result) => result.status === "fulfilled" && result.value === true)).toHaveLength(1);
-  expect(results.filter((result) => result.status === "rejected")).toHaveLength(1);
-  const winner = results[0].status === "fulfilled" ? "racer-a" : "racer-b";
-  await releaseRun(run, winner);
-
-  const child = spawn(process.execPath, ["-e", "process.stdin.resume()"], { stdio: ["pipe", "ignore", "ignore"] });
+  const previous = process.umask(0);
+  let run;
   try {
-    const blob = raw(repo, ["hash-object", "-w", "--stdin"], JSON.stringify({ pid: child.pid, session: "child" }));
-    raw(repo, ["update-ref", ref, blob]);
-    await expect(claimRun(run, "recovery")).rejects.toThrow();
-    await releaseRun(run, "recovery");
-    expect(raw(repo, ["rev-parse", ref])).toBe(blob);
+    run = await createRun(repo, "private request", false, home);
   } finally {
-    const exited = once(child, "exit");
-    child.kill();
-    await exited;
+    process.umask(previous);
   }
-  expect(await claimRun(run, "recovery")).toBe(true);
-  expect(raw(repo, ["rev-parse", ref])).not.toBe(first);
-  const owner = JSON.parse(raw(repo, ["cat-file", "blob", ref]));
-  expect(owner).toEqual({ pid: process.pid, session: "recovery" });
-  await releaseRun(run, "recovery");
-  expect(raw(repo, ["for-each-ref", "--format=%(refname)", ref])).toBe("");
+  const manifest = join(run.dir, "run.json");
+  expect((await stat(run.dir)).mode & 0o777).toBe(0o700);
+  expect((await stat(manifest)).mode & 0o777).toBe(0o600);
+  const unrelated = join(run.dir, "user-file");
+  await writeFile(unrelated, "user content", { mode: 0o644 });
+  await chmod(run.dir, 0o755);
+  await chmod(manifest, 0o644);
+  await loadRun(repo, run.id);
+  expect((await stat(run.dir)).mode & 0o777).toBe(0o700);
+  expect((await stat(manifest)).mode & 0o777).toBe(0o600);
+  expect((await stat(unrelated)).mode & 0o777).toBe(0o644);
 });
+
+test("OS leases exclude other sessions and recover after release or death", async () => {
+  const { root, repo, home } = await fixture();
+  const run = await createRun(repo, "lease fixture", false, home);
+  const objects = raw(repo, ["cat-file", "--batch-all-objects", "--batch-check=%(objectname)"]);
+  const extension = join(root, "lease-probe.ts");
+  const modulePath = join(import.meta.dir, "../.omp/agent/extensions/factory/git.ts");
+  await writeFile(extension, `
+import { claimRun, releaseRun } from ${JSON.stringify(modulePath)};
+import { createServer } from "node:net";
+const run = JSON.parse(process.env.FIXTURE_RUN);
+let held = false;
+try { await claimRun(run, "one"); held = true; }
+catch { console.log("LEASE_BUSY"); }
+if (held) {
+  if (await claimRun(run, "one")) throw new Error("same session reacquired");
+  try { await claimRun(run, "two"); throw new Error("other session acquired"); }
+  catch (e) { if (e.message === "other session acquired") throw e; }
+  await releaseRun(run, "two");
+  const gate = Promise.withResolvers();
+  const server = createServer().listen(0, "127.0.0.1");
+  process.once("SIGCONT", gate.resolve);
+  console.log("LEASE_HELD");
+  await gate.promise;
+  server.close();
+  await releaseRun(run, "one");
+  console.log("LEASE_RELEASED");
+}
+export default function () {}
+`);
+  const children: ChildProcess[] = [];
+  function start() {
+    const childEnv = { PATH: process.env.PATH, HOME: root, XDG_CONFIG_HOME: join(root, "config"), FIXTURE_RUN: JSON.stringify(run) };
+    const child = spawn("omp", ["--no-extensions", "--extension", extension, "--no-session", "--mode", "rpc", "--no-ui"],
+      { env: childEnv, stdio: ["pipe", "pipe", "pipe"] });
+    children.push(child);
+    let output = "";
+    let errors = "";
+    const waiters = new Map<string, () => void>();
+    child.stdout!.on("data", chunk => {
+      output += chunk.toString();
+      for (const [text, resolve] of waiters) {
+        if (output.includes(text)) { waiters.delete(text); resolve(); }
+      }
+    });
+    child.stderr!.on("data", chunk => { errors += chunk.toString(); });
+    const waitFor = (text: string) => {
+      const { promise, resolve, reject } = Promise.withResolvers<void>();
+      if (output.includes(text)) resolve();
+      else {
+        waiters.set(text, resolve);
+        child.once("exit", (code, signal) => reject(new Error(`Probe exited before ${text}: ${code} ${signal} ${errors}`)));
+      }
+      return promise;
+    };
+    return { child, waitFor };
+  }
+  try {
+    const first = start();
+    await first.waitFor("LEASE_HELD");
+    expect((await stat(join(run.dir, "lease.lock"))).mode & 0o777).toBe(0o600);
+    const competing = start();
+    await competing.waitFor("LEASE_BUSY");
+    first.child.kill("SIGCONT");
+    await first.waitFor("LEASE_RELEASED");
+    const second = start();
+    await second.waitFor("LEASE_HELD");
+    const exited = once(second.child, "exit");
+    second.child.kill("SIGKILL");
+    await exited;
+    const recovered = start();
+    await recovered.waitFor("LEASE_HELD");
+    recovered.child.kill("SIGCONT");
+    await recovered.waitFor("LEASE_RELEASED");
+    expect(raw(repo, ["for-each-ref", "--format=%(refname)", "refs/factory/leases/"])).toBe("");
+    expect(raw(repo, ["cat-file", "--batch-all-objects", "--batch-check=%(objectname)"])).toBe(objects);
+  } finally {
+    const running = children.filter(child => child.exitCode === null && child.signalCode === null);
+    const exits = running.map(child => once(child, "exit"));
+    for (const child of running) child.kill();
+    await Promise.all(exits);
+  }
+}, 30000);
 
 test("git writes input to stdin and preserves errors", async () => {
   const { repo } = await fixture();
