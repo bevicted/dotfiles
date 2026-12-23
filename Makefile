@@ -128,7 +128,7 @@ go-install:
 
 .PHONY: link
 link:
-	mkdir -p $(HOME)/.pi/agent/extensions/web-fetch $(HOME)/.omp/agent/extensions $(HOME)/.config/opencode
+	mkdir -p $(HOME)/.pi/agent/extensions/web-fetch $(HOME)/.config/opencode
 	stow --verbose --restow --target=$(HOME) .
 	mkdir -p $(LOCAL_BIN_PATH)
 	stow --verbose --restow --dir ./bin --target $(LOCAL_BIN_PATH) .
