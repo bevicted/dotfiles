@@ -41,6 +41,7 @@ agents:
 	command -v herdr >/dev/null 2>&1 || curl -fsSL https://herdr.dev/install.sh | sh
 	command -v pi >/dev/null 2>&1 || curl -fsSL https://pi.dev/install.sh | sh
 	command -v omp >/dev/null 2>&1 || curl -fsSL https://omp.sh/install | sh
+	command -v bili >/dev/null 2>&1 || npm install -g billion-context --prefix=$(HOME)/.local
 	herdr integration install claude
 	herdr integration install pi
 	herdr integration install opencode
@@ -51,6 +52,9 @@ agents:
 	mv $(PI_SETTINGS_PATH).tmp $(PI_SETTINGS_PATH)
 	omp config set modelRoles "$$(omp config get modelRoles --json | jq -c '.value + {"default":"openai-codex/gpt-6.2-sol:high"}')"
 	omp config set defaultThinkingLevel high
+	bili plugin install omp
+	# Keep generated absolute plugin paths in ignored config, not stowed JSONC.
+	OPENCODE_CONFIG="$(HOME)/.config/opencode/opencode.json" bili plugin install opencode
 	npx -y @playwright/mcp@latest install-browser firefox
 
 .PHONY: pacman

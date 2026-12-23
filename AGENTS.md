@@ -15,7 +15,7 @@ The `Makefile` is the canonical entry point — prefer `make <target>` over invo
 - `make link-delete-legacy-bin` - remove the old `bin/` links from `/usr/local/bin`. Run this once on systems that used the previous system-wide target.
 - `make self-installers` - install rustup and the stable Rust toolchain, including `rustc` and `cargo`.
 - `make arch-init` - full bootstrap on Arch (`self-installers` + `pacman` + `aur` + `tpm` + `go-install` + `zsh` + `link` + `agents` + `gsettings`).
-- `make agents` - install the herdr + pi + plannotator stack, including `plannotator-tui` via Cargo, then wire herdr's agent-state integrations for claude, pi, and opencode plus plannotator's pi extension. Ordered after `link` in `arch-init` on purpose; see the target comment. opencode itself comes from `pkgs/common`, not from an installer.
+- `make agents` - install herdr, Pi, OMP and billion-context; install Pi's pi-lens/billion-context packages and native billion-context integrations for OMP/OpenCode. Wire herdr for Claude, Pi and OpenCode, set Pi/OMP main-model defaults, and install Playwright Firefox. Ordered after `link` in `arch-init`; OpenCode itself comes from `pkgs/common`.
 - `make arkenfox` — fetch/refresh the arkenfox `user.js` toolchain into `~/.mozilla/firefox/user.arkenfox/` and apply it. Note the comment in the target: the Firefox profile must already exist at that path (create via `firefox -p`) before running.
 - `make arkenfox-apply` — re-apply the existing arkenfox `user-overrides.js` without re-fetching the upstream toolchain.
 - `make osx-packages` / `make osx-shims` — macOS equivalents of the Arch package targets.
@@ -44,17 +44,20 @@ Files under `bin/` are linked into `~/.local/bin` via the second `stow` invocati
 
 - `.claude/CLAUDE.md` for Claude Code
 - `.config/opencode/AGENTS.md` for opencode
-- `.pi/agent/AGENTS.md` for pi
+- `.pi/agent/AGENTS.md` for Pi
+- `.omp/agent/RULES.md` for OMP (native task children retain RULES, not AGENTS)
 - `.codex/AGENTS.md` for Codex
 
 Edit only the canonical file. Keep the symlinks relative so they remain portable when stowed.
 
+Portable skill trees, specialist role bodies and `/factory` live under `.config/agents/{skills,roles,prompts}`. Pi and OMP keep native role frontmatter in their own `agent/agents/` directories and explicitly read the shared bodies. OpenCode binds the bodies with `{file:../agents/roles/<name>.md}` in `.config/opencode/opencode.jsonc`. Edit policy in the canonical files and models/tools/permissions in native metadata. `/factory` must stop affected work when a native mechanism cannot meet its exact-base, fresh-context, checkout-placement or review guarantees.
+
 ### `.claude/` in this repo == `~/.claude/`
 Because of the stow layout, `.claude/CLAUDE.md` here becomes Claude Code's user-global instructions file. Only `CLAUDE.md`, `settings.json`, `statusline.sh`, `commands/`, and selected `skills/` content under `.claude/` are tracked (see `.gitignore`); everything else is local state.
 
-`~/.claude` is the stow symlink itself, so anything that writes into it lands in this working tree. `make agents` does exactly that: the plannotator installer drops `skills/plannotator-*` (gitignored - installer output), and `herdr integration install claude` writes `hooks/herdr-agent-state.sh` (gitignored) plus a `SessionStart` hook block into the *tracked* `settings.json`. That block holds an absolute `$HOME` path, so a first bootstrap on a new machine rewrites it; commit or discard the diff deliberately.
+`~/.claude` is the stow symlink itself, so anything that writes into it lands in this working tree. `herdr integration install claude` writes `hooks/herdr-agent-state.sh` (gitignored) plus a `SessionStart` hook block into the *tracked* `settings.json`. That block holds an absolute `$HOME` path, so a first bootstrap on a new machine rewrites it; commit or discard the diff deliberately.
 
-### Where each agent's plannotator plugin is declared
-plannotator's binary is one thing, its per-agent plugin another. Claude Code's lives in `.claude/settings.json` (`enabledPlugins` + `extraKnownMarketplaces`), opencode's in `.config/opencode/opencode.jsonc` (`plugin` array; opencode installs it into `~/.cache/opencode/packages/` on startup). Both are tracked, so a fresh `make link` is enough.
+### Native plugin state
+Pi records packages and mutable settings in ignored `~/.pi/agent/settings.json`. OMP records its model roles and native billion-context extension path in ignored `~/.omp/agent/config.yml`. `make agents` configures both imperatively.
 
-Pi's is not trackable. `pi install` records packages in `~/.pi/agent/settings.json`, which also holds state pi rewrites on its own (`theme`, `lastChangelogVersion`), and pi only auto-installs missing packages for *project* settings, not user settings. So `make agents` runs `pi install npm:@plannotator/pi-extension` instead.
+For OpenCode V2, tracked `opencode.jsonc` owns portable model/role bindings. The official billion-context installer writes generated absolute plugin paths into ignored `~/.config/opencode/opencode.json`; OpenCode loads both files. Use `OPENCODE_CONFIG="$HOME/.config/opencode/opencode.json" bili plugin ...` (or `bili doctor`) to inspect or maintain that runtime layer. Do not track generated shims or backup files. `make link` precreates OMP/OpenCode directories to keep mutable state outside the repository. Credentials remain owned by each harness; bootstrap does not copy them.
