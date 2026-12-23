@@ -26,9 +26,22 @@
 !.omp/agent/RULES.md
 !.omp/agent/skills
 !.omp/agent/agents/
+.omp/agent/agents/*
+!.omp/agent/agents/acceptance-reviewer.md
+!.omp/agent/agents/adversarial-reviewer.md
+!.omp/agent/agents/api-reviewer.md
+!.omp/agent/agents/planner.md
+!.omp/agent/agents/researcher.md
+!.omp/agent/agents/reviewer.md
+!.omp/agent/agents/scout.md
+!.omp/agent/agents/simplification-reviewer.md
+!.omp/agent/agents/worker.md
 !.omp/agent/extensions/
 .omp/agent/extensions/*
 !.omp/agent/extensions/factory/
+.omp/agent/extensions/factory/*
+!.omp/agent/extensions/factory/git.ts
+!.omp/agent/extensions/factory/index.ts
 !.omp/agent/extensions/openai-rate-limits.ts
 
 # pi-lens writes project-local caches and session state beside its config.
