@@ -123,6 +123,25 @@ test("coordinator placement and worktree integrity are enforced", async () => {
   await expect(assertWorktree(run, "T3", base)).rejects.toThrow();
 });
 
+test("removal preserves ignored local content without blocking publication", async () => {
+  const { repo, home, base } = await fixture();
+  await writeFile(join(repo, ".git", "info", "exclude"), "build/\n");
+  const run = await createRun(repo, "deliver", false, home);
+  const tree = await createWorktree(run, "T1", base);
+  await mkdir(join(tree, "build"));
+  const ignored = join(tree, "build", "local");
+  await writeFile(ignored, "private\n");
+
+  expect(await assertWorktree(run, "T1", base)).toBe(tree);
+  await publishBranch(run, "delivery", "T1", base, null, [base]);
+  await expect(removeWorktree(run, "T1", base)).rejects.toThrow("Worktree contains ignored content");
+  expect(await readFile(ignored, "utf8")).toBe("private\n");
+
+  await rm(join(tree, "build"), { recursive: true });
+  await removeWorktree(run, "T1", base);
+  await expect(realpath(tree)).rejects.toThrow();
+});
+
 test("a run invoked in a linked worktree records that checkout as its origin", async () => {
   const { root, repo, home, base } = await fixture();
   const linked = join(root, "linked");

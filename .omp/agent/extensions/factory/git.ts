@@ -153,6 +153,9 @@ export async function removeWorktree(run: FactoryRun, name: string, tip: string,
   const path = await assertWorktree(run, name, tip, signal);
   const branches = await git(run.origin, ["for-each-ref", "--format=%(refname)", "--contains", tip, "refs/heads/"], signal);
   if (!branches) throw new Error("Worktree tip is not preserved by a local branch");
+  if (await rawGit(path, ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignored"], signal)) {
+    throw new Error("Worktree contains ignored content");
+  }
   await git(run.origin, ["worktree", "remove", "--", path], signal);
 }
 
