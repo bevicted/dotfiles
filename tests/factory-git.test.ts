@@ -172,25 +172,26 @@ test("publication retains exact task and integration commits and enforces ancest
   await expect(publishBranch(run, "delivery", "integration", integrated, null, [])).rejects.toThrow();
   await expect(publishBranch(run, "../bad", "integration", integrated, null, [taskTip])).rejects.toThrow();
   await expect(publishBranch(run, "delivery", "integration", integrated, null, [base.slice(0, 8)])).rejects.toThrow();
-  expect(await publishBranch(run, "delivery", "integration", integrated, null, [taskTip])).toBe(ref);
+  await expect(publishBranch(run, "delivery", "integration", integrated, null, [taskTip])).rejects.toThrow("unreviewed commit");
+  expect(await publishBranch(run, "delivery", "integration", integrated, null, [integrated])).toBe(ref);
   expect(raw(repo, ["rev-parse", `refs/heads/${ref}`])).toBe(integrated);
   expect(raw(repo, ["merge-base", "--is-ancestor", taskTip, integrated])).toBe("");
-  await expect(publishBranch(run, "delivery", "integration", integrated, null, [taskTip])).rejects.toThrow();
+  await expect(publishBranch(run, "delivery", "integration", integrated, null, [integrated])).rejects.toThrow();
   await writeFile(join(integration, "next"), "next\n");
   const next = commit(integration, "next");
   const sibling = await createWorktree(run, "T2", base);
   await writeFile(join(sibling, "sibling"), "sibling\n");
   const siblingTip = commit(sibling, "sibling");
   await expect(publishBranch(run, "delivery", "integration", next, integrated, [siblingTip])).rejects.toThrow();
-  await expect(publishBranch(run, "delivery", "integration", next, base, [taskTip])).rejects.toThrow();
+  await expect(publishBranch(run, "delivery", "integration", next, base, [next])).rejects.toThrow();
   expect(raw(repo, ["rev-parse", `refs/heads/${ref}`])).toBe(integrated);
-  expect(await publishBranch(run, "delivery", "integration", next, integrated, [taskTip, integrated])).toBe(ref);
+  expect(await publishBranch(run, "delivery", "integration", next, integrated, [next])).toBe(ref);
   expect(raw(repo, ["rev-parse", `refs/heads/${ref}`])).toBe(next);
   const checked = join(home, run.id, "checked-out");
   raw(repo, ["worktree", "add", "--", checked, ref]);
   await writeFile(join(integration, "last"), "last\n");
   const last = commit(integration, "last");
-  await expect(publishBranch(run, "delivery", "integration", last, next, [taskTip])).rejects.toThrow();
+  await expect(publishBranch(run, "delivery", "integration", last, next, [last])).rejects.toThrow("checked out");
   expect(raw(repo, ["rev-parse", `refs/heads/${ref}`])).toBe(next);
   expect(raw(repo, ["rev-parse", "HEAD"])).toBe(base);
   expect(raw(repo, ["status", "--porcelain=v1"])).toBe(status);
@@ -200,6 +201,39 @@ test("publication retains exact task and integration commits and enforces ancest
   await removeWorktree(run, "T1", taskTip);
   expect(raw(repo, ["rev-parse", taskTip])).toBe(taskTip);
   await expect(removeWorktree(run, "T2", siblingTip)).rejects.toThrow();
+});
+
+test("publication permits only clean mechanical merges of reviewed histories", async () => {
+  const { repo, home, base } = await fixture();
+  const run = await createRun(repo, "merge delivery", false, home);
+  const left = await createWorktree(run, "T1", base);
+  await writeFile(join(left, "left"), "left\n");
+  const leftTip = commit(left, "left");
+  const right = await createWorktree(run, "T2", base);
+  await writeFile(join(right, "right"), "right\n");
+  const rightTip = commit(right, "right");
+  const integration = await createWorktree(run, "integration", leftTip);
+  raw(integration, ["-c", "commit.gpgsign=false", "merge", "--no-ff", "--no-commit", rightTip]);
+  await writeFile(join(integration, "extra"), "unreviewed\n");
+  const altered = commit(integration, "altered merge");
+  await expect(publishBranch(run, "delivery", "integration", altered, null, [leftTip, rightTip])).rejects.toThrow("altered merge");
+
+  raw(integration, ["reset", "--hard", leftTip]);
+  raw(integration, ["-c", "commit.gpgsign=false", "merge", "--no-ff", "-m", "mechanical merge", rightTip]);
+  const merged = raw(integration, ["rev-parse", "HEAD"]);
+  const branch = await publishBranch(run, "delivery", "integration", merged, null, [leftTip, rightTip]);
+  expect(raw(repo, ["rev-parse", `refs/heads/${branch}`])).toBe(merged);
+
+  const conflictLeft = await createWorktree(run, "T3", base);
+  await writeFile(join(conflictLeft, "tracked"), "left\n");
+  const conflictLeftTip = commit(conflictLeft, "conflict left");
+  const conflictRight = await createWorktree(run, "T4", base);
+  await writeFile(join(conflictRight, "tracked"), "right\n");
+  const conflictRightTip = commit(conflictRight, "conflict right");
+  const conflictTree = raw(repo, ["rev-parse", `${conflictLeftTip}^{tree}`]);
+  const conflictMerge = raw(repo, ["commit-tree", conflictTree, "-p", conflictLeftTip, "-p", conflictRightTip], "resolved\n");
+  raw(integration, ["reset", "--hard", conflictMerge]);
+  await expect(publishBranch(run, "conflict", "integration", conflictMerge, null, [conflictLeftTip, conflictRightTip])).rejects.toThrow("conflicted merge");
 });
 
 test("leases reject competing owners and recover only a dead owner", async () => {

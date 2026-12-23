@@ -217,6 +217,24 @@ export async function releaseRun(run: FactoryRun, session: string): Promise<void
   await git(run.origin, ["update-ref", "--no-deref", "-d", ref, old]);
 }
 
+async function requireReviewedHistory(cwd: string, tip: string, reviewed: string[], signal?: AbortSignal): Promise<void> {
+  const commits = await git(cwd, ["rev-list", "--parents", tip, "--not", ...reviewed], signal);
+  if (!commits) return;
+  for (const line of commits.split("\n")) {
+    const [commit, ...parents] = line.split(" ");
+    if (parents.length !== 2) throw new Error("Publication contains an unreviewed commit");
+    let merged: string;
+    try {
+      merged = await git(cwd, ["merge-tree", "--write-tree", ...parents], signal);
+    } catch (error) {
+      if (exitCode(error) === 1) throw new Error("Publication contains a conflicted merge");
+      throw error;
+    }
+    const tree = await git(cwd, ["rev-parse", `${commit}^{tree}`], signal);
+    if (tree !== merged) throw new Error("Publication contains an altered merge");
+  }
+}
+
 export async function publishBranch(run: FactoryRun, name: string, tree: string, tip: string, previous: string | null, candidates: string[], signal?: AbortSignal): Promise<string> {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name)) throw new Error("Invalid branch name");
   if (!candidates.length) throw new Error("At least one candidate is required");
@@ -225,6 +243,7 @@ export async function publishBranch(run: FactoryRun, name: string, tree: string,
     await exactCommit(run.origin, ancestor, signal);
     await requireAncestor(run.origin, ancestor, tip, signal);
   }
+  await requireReviewedHistory(run.origin, tip, [run.base, ...candidates, ...(previous !== null ? [previous] : [])], signal);
   const branch = `factory/${run.id}/${name}`;
   const ref = `refs/heads/${branch}`;
   const listing = await rawGit(run.origin, ["worktree", "list", "--porcelain", "-z"], signal);
