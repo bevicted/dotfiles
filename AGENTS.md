@@ -50,7 +50,9 @@ Files under `bin/` are linked into `~/.local/bin` via the second `stow` invocati
 
 Edit only the canonical file. Keep the symlinks relative so they remain portable when stowed.
 
-Portable skill trees, specialist role bodies and `/factory` live under `.config/agents/{skills,roles,prompts}`. Pi and OMP keep native role frontmatter in their own `agent/agents/` directories and explicitly read the shared bodies. OpenCode binds the bodies with `{file:../agents/roles/<name>.md}` in `.config/opencode/opencode.jsonc`. Edit policy in the canonical files and models/tools/permissions in native metadata. `/factory` must stop affected work when a native mechanism cannot meet its exact-base, fresh-context, checkout-placement or review guarantees.
+Portable skill trees, specialist role bodies and Factory policy live under `.config/agents/{skills,roles,prompts}`. Pi and OMP keep native role frontmatter in their own `agent/agents/` directories and explicitly read the shared bodies. OpenCode binds the bodies with `{file:../agents/roles/<name>.md}` in `.config/opencode/opencode.jsonc`. Edit policy in the canonical files and models/tools/permissions in native metadata. `/factory` must stop affected work when a native mechanism cannot meet its exact-base, fresh-context, checkout-placement or review guarantees.
+
+OMP registers `/factory` from `.omp/agent/extensions/factory/`; Pi and OpenCode keep their existing prompt bindings. In OMP, `/factory --coordinator-worktree <goal>` prepares a clean coordinator and prints a command to open it. `/factory resume <id>` reads the durable records from the repository's Git common directory. Factory uses committed inputs only and publishes local `factory/<run>/<deliverable>` branches without moving the invoking checkout.
 
 ### `.claude/` in this repo == `~/.claude/`
 Because of the stow layout, `.claude/CLAUDE.md` here becomes Claude Code's user-global instructions file. Only `CLAUDE.md`, `settings.json`, `statusline.sh`, `commands/`, and selected `skills/` content under `.claude/` are tracked (see `.gitignore`); everything else is local state.

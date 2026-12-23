@@ -17,6 +17,7 @@ README.md
 TASKS.md
 bin
 docs
+^/tests$
 etc
 git_configs.sh
 pkgs

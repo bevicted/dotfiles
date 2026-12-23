@@ -25,8 +25,10 @@
 .omp/agent/*
 !.omp/agent/RULES.md
 !.omp/agent/skills
-!.omp/agent/prompts/
 !.omp/agent/agents/
+!.omp/agent/extensions/
+.omp/agent/extensions/*
+!.omp/agent/extensions/factory/
 
 # pi-lens writes project-local caches and session state beside its config.
 .pi-lens/*
