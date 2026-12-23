@@ -7,7 +7,6 @@ CARGO_BIN_PATH := $(HOME)/.cargo/bin
 PI_SETTINGS_PATH := $(HOME)/.pi/agent/settings.json
 
 RUSTUP_BIN := $(shell command -v rustup 2>/dev/null || printf '%s/rustup' $(CARGO_BIN_PATH))
-CARGO_BIN  := $(shell command -v cargo 2>/dev/null || printf '%s/cargo' $(CARGO_BIN_PATH))
 
 COMMON_PKGS := $(shell cat pkgs/common)
 ARCH_PKGS   := $(COMMON_PKGS) $(shell cat pkgs/pacman)
@@ -32,41 +31,23 @@ self-installers:
 .PHONY: arch-init
 arch-init: self-installers pacman aur tpm go-install zsh link agents gsettings
 
-# herdr (terminal workspace manager), pi (coding agent), plannotator
-# (annotate/review UI), and plannotator-tui. The first three ship installers
-# that drop binaries in ~/.local/bin and self-update afterwards, so only a
-# missing one is fetched. The TUI is installed as a Rust crate via Cargo.
-# pi needs the nodejs/npm from pkgs/common, hence the ordering after `pacman`.
-# opencode is packaged (pacman extra + homebrew core) so it rides pkgs/common
-# instead; only its herdr integration is wired here.
-#
-# Agent integrations need per-agent packages on top of their binaries. Claude
-# Code's and opencode's are declared in tracked settings. Pi's cannot be:
-# `pi install` writes to ~/.pi/agent/settings.json, which also holds mutable
-# state (theme, lastChangelogVersion), and only *project* settings auto-install
-# missing packages on startup. Hence the imperative install lines; they are
-# idempotent. Plannotator also installs its shared skills under ~/.agents, so
-# suppress the package's duplicate skill while retaining its Pi extension.
-#
-# Must run AFTER `link`: ~/.claude is a stow symlink into this repo, and both
-# the plannotator installer and `herdr integration install` write there. Run
-# before `link` they would create real files under ~/.claude and stow would
-# then refuse to link .claude/settings.json.
+# herdr and pi ship installers; opencode comes from pkgs/common.
+# pi needs nodejs/npm from pkgs/common, hence the ordering after `pacman`.
+# Pi packages are installed imperatively because user settings also hold
+# mutable state and are not tracked.
+# Must run AFTER `link`: herdr writes to the tracked ~/.claude/settings.json.
 .PHONY: agents
-agents: self-installers
+agents:
 	command -v herdr >/dev/null 2>&1 || curl -fsSL https://herdr.dev/install.sh | sh
 	command -v pi >/dev/null 2>&1 || curl -fsSL https://pi.dev/install.sh | sh
-	command -v plannotator >/dev/null 2>&1 || curl -fsSL https://plannotator.ai/install.sh | bash -s -- --non-interactive
-	command -v plannotator-tui >/dev/null 2>&1 || $(CARGO_BIN) install plannotator-tui
 	herdr integration install claude
 	herdr integration install pi
 	herdr integration install opencode
 	npm ci --omit=dev --prefix .pi/agent/extensions/web-fetch
-	pi install npm:@plannotator/pi-extension
-	jq '(.packages //= []) | .packages |= map(if . == "npm:@plannotator/pi-extension" then {source: ., skills: []} elif type == "object" and .source == "npm:@plannotator/pi-extension" then .skills = [] else . end) | .defaultProvider = "openai-codex" | .defaultModel = "gpt-6.2-sol" | .defaultThinkingLevel = "high" | (.defaultTools //= []) | .defaultTools |= if all(.[]; startswith("+") or startswith("-")) then map(select(. != "+codemode" and . != "-codemode")) + ["+codemode"] elif index("codemode") then . else . + ["codemode"] end' $(PI_SETTINGS_PATH) > $(PI_SETTINGS_PATH).tmp
-	mv $(PI_SETTINGS_PATH).tmp $(PI_SETTINGS_PATH)
 	pi install npm:pi-lens
 	pi install npm:billion-context
+	jq '.defaultProvider = "openai-codex" | .defaultModel = "gpt-6.2-sol" | .defaultThinkingLevel = "high" | (.defaultTools //= []) | .defaultTools |= if all(.[]; startswith("+") or startswith("-")) then map(select(. != "+codemode" and . != "-codemode")) + ["+codemode"] elif index("codemode") then . else . + ["codemode"] end' $(PI_SETTINGS_PATH) > $(PI_SETTINGS_PATH).tmp
+	mv $(PI_SETTINGS_PATH).tmp $(PI_SETTINGS_PATH)
 	npx -y @playwright/mcp@latest install-browser firefox
 
 .PHONY: pacman

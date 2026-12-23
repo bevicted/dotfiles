@@ -50,6 +50,6 @@ This command authorizes creating local delivery branches only. Never push, merge
 
 ## Inbox and recovery
 
-Batch updates when work is ready or progress is blocked. Group by ready for review, needs human verification, running, blocked and delivered. Include IDs, concise outcomes and review sizes. Keep dispatching independent work. `Show T2` presents its commits, diff and evidence. `Accept T2` applies only to the displayed candidate. Handle rejection and feedback by ID. On request use `plannotator annotate <file>` for documents or `plannotator review` for diffs. Neither controls dispatch or approval.
+Batch updates when work is ready or progress is blocked. Group by ready for review, needs human verification, running, blocked and delivered. Include IDs, concise outcomes and review sizes. Keep dispatching independent work. `Show T2` presents its commits, diff and evidence. `Accept T2` applies only to the displayed candidate. Handle rejection and feedback by ID.
 
 On pause stop new dispatch, let active children finish and save results. On resume read the plan, manifest and task records. Reconcile `git worktree list --porcelain`, HEADs, status, branch tips, evidence and approvals before scheduling. Do not duplicate active work or assume interrupted actions succeeded. Recover verified transitions, invalidate stale approvals and preserve uncertain state for clarification. Resume from the first unmet gate, not from planning.

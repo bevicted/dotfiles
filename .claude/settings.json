@@ -24,20 +24,13 @@
   "enabledPlugins": {
     "cc-skills-golang@samber": true,
     "gopls-lsp@claude-plugins-official": true,
-    "mattpocock-skills@mattpocock": true,
-    "plannotator@plannotator": true
+    "mattpocock-skills@mattpocock": true
   },
   "extraKnownMarketplaces": {
     "mattpocock": {
       "source": {
         "source": "github",
         "repo": "mattpocock/skills"
-      }
-    },
-    "plannotator": {
-      "source": {
-        "source": "github",
-        "repo": "backnotprop/plannotator"
       }
     }
   },
