@@ -93,6 +93,7 @@ export EDITOR=nvim
 export GPG_TTY="${tty}"
 export SSH_AUTH_SOCK="$HOME/.1password/agent.sock"
 export GEM_HOME="$HOME/.gem"
+export PI_FORCE_IMAGE_PROTOCOL=kitty
 
 # Work
 if [ -f "$HOME/work.sh" ]; then
