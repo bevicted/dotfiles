@@ -44,6 +44,7 @@ agents:
 	command -v bili >/dev/null 2>&1 || npm install -g billion-context --prefix=$(HOME)/.local
 	herdr integration install claude
 	herdr integration install pi
+	herdr integration install omp
 	herdr integration install opencode
 	npm ci --omit=dev --prefix .pi/agent/extensions/web-fetch
 	pi install npm:pi-lens
