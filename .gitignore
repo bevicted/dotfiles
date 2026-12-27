@@ -23,6 +23,7 @@
 .omp/*
 !.omp/agent/
 .omp/agent/*
+!.omp/agent/APPEND_SYSTEM.md
 !.omp/agent/RULES.md
 !.omp/agent/skills
 !.omp/agent/agents/
